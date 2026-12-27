@@ -1,0 +1,8 @@
+{
+  "name": "Tinkerly v2",
+  "description": "Student campus ecosystem for discovering earning opportunities, connecting with peers, buying and selling safely, joining clubs, and sharing stories.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
