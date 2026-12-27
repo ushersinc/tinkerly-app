@@ -119,3 +119,50 @@ All `SECURITY DEFINER` functions run with `SET search_path = ''`, schema-qualify
 
 - Email OTP confirms ownership of an email address only and **never** grants verified student status.
 - TinkerPoints remain non-cash community recognition points. No payment processing, earning activation fee, or cash payouts are part of P0-A.
+
+---
+
+# Tinkerly — P0-B Campus Ecosystem Schema
+
+Migration files (apply in exact numerical order **after** P0-A):
+- `supabase/migrations/20261227000001_p0b_campus_ecosystem_schema.sql`
+- `supabase/migrations/20261227000002_p0b_seed_starter_content.sql`
+
+Verification suite (run after all 4 migrations in Supabase SQL Editor):
+- `supabase/tests/p0b_rls_security_checks.sql` (22 assertions, wrapped in `BEGIN ... ROLLBACK`, exact SQLSTATE checks, zero `WHEN OTHERS` handlers)
+
+## Additional Enums (P0-B)
+- `public.post_category` (`campus_update`, `event`, `student_post`)
+- `public.art_variant` (`terracotta`, `sand`, `forest`, `clay`)
+- `public.product_condition` (`New`, `Lightly Used`, `Handmade`)
+- `public.errand_status` (`active`, `accepted`, `in_progress`, `completed`, `confirmed`, `cancelled`, `disputed`)
+- `public.story_group` (`real_stories`, `originals`, `student_writers`)
+- `public.report_target_type` (`post`, `product`, `request`, `user`, `story`)
+- `public.report_status` (`open`, `investigating`, `resolved`, `dismissed`)
+
+## Tables (20 total)
+- **Community:** `community_posts`, `community_comments`, `post_reactions`
+- **Clubs:** `clubs`, `club_memberships`, `club_posts`, `club_comments`, `club_post_reactions`
+- **Marketplace (WhatsApp handoff only — no payments/escrow):** `marketplace_products`, `marketplace_enquiries`
+- **Earn & Errands:** `service_listings`, `errand_requests`, `errand_request_history`
+- **Stories:** `stories`, `story_bookmarks`
+- **Trust & Safety:** `reports`, `notifications`
+- **Non-Cash TinkerPoints:** `tinker_tasks`, `tinker_task_completions`, `tinker_points_ledger` (append-only immutable via `trg_tinker_points_ledger_immutable`)
+
+## Trusted Helper & RPCs (`SECURITY DEFINER`, `SET search_path = ''`)
+- `public.is_active_campus_pair(p_university_id, p_campus_id)` (granted to `anon`, `authenticated`)
+- `public.toggle_post_reaction(p_post_id)`
+- `public.toggle_club_post_reaction(p_club_post_id)`
+- `public.toggle_club_membership(p_club_id)`
+- `public.transition_errand_request(p_request_id, p_next_status, p_note)`
+- `public.complete_tinker_task(p_task_id)`
+- `public.get_my_tinker_points()`
+- `public.resolve_report(p_report_id, p_new_status, p_outcome)` (scoped active admin only + immutable `audit_logs`)
+- `public.publish_official_update(p_university_id, p_campus_id, p_title, p_content, p_art_variant)` (scoped active admin only + immutable `audit_logs`)
+
+## Starter Seed (`20261227000002_p0b_seed_starter_content.sql`)
+- 4 Ghanaian campus clubs (`ON CONFLICT DO NOTHING`)
+- 5 non-cash `tinker_tasks`
+- 3 rights-confirmed `stories`
+- Zero fake user accounts, passwords, payments, or secrets.
+

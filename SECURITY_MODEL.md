@@ -59,3 +59,15 @@
 - Real account deactivation/deletion retention workflows and a structured appeal workflow for suspended accounts remain to be connected to backend Edge Functions in a later milestone.
 - A self-service resubmission RPC for students updating an existing `'needs_info'` submission is not included in P0-A; admins may mark a submission `'rejected'` so the student can submit a fresh `'pending'` request.
 - The frontend `AdminView` currently reads `verification_submissions` directly; switching it to `get_verification_review_queue()` to display applicant `full_name` alongside `student_id` is an optional enhancement for a future iteration.
+
+---
+
+## 7. P0-B Campus Ecosystem Security Controls
+
+- **Deny-by-default & split policies:** All 20 P0-B tables start with `REVOKE ALL FROM PUBLIC, anon, authenticated;`, enable RLS, and split `TO anon` vs `TO authenticated` read policies so `anon` never invokes admin helpers or `is_active_account()`.
+- **Active-account gating:** Every authenticated write policy and RPC mutation enforces `public.is_active_account()`.
+- **Column-level anti-spoofing:** Direct `INSERT` grants omit privileged columns (`is_official`, `is_hidden`, `author_role`, `reaction_count`, `member_count`, `seller_verified`, `provider_verified`, `reviewed_by`, `reviewed_at`).
+- **Server-authoritative counters & lifecycle:** Reactions, club memberships, errand lifecycle transitions (poster cannot accept own errand; helper cannot confirm own completion; full `errand_request_history` audit trail), report resolution, official campus updates, and non-cash TinkerPoints awards run strictly inside `SECURITY DEFINER` RPCs with locked `search_path = ''`.
+- **Immutable points ledger:** `tinker_points_ledger` is append-only (enforced by `trg_tinker_points_ledger_immutable` raising `42501` on `UPDATE`/`DELETE`) and never accepts direct client inserts. Double-claiming tasks is prevented by `PRIMARY KEY (task_id, user_id)` on `tinker_task_completions` (`23505`).
+- **Commercial guardrail:** TinkerPoints are strictly non-cash recognition points. `marketplace_enquiries` stores only unverified external WhatsApp handoffs (`status = 'handoff_opened'`).
+

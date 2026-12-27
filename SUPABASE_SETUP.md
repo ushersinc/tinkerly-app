@@ -127,3 +127,24 @@ Tinkerly intentionally provides **no public frontend UI** to assign `super_admin
 - `tinkerly_state_v1` is **never deleted, reset, or auto-uploaded** when a user signs in or signs out.
 - Demo roles, demo verifications, demo audit logs, and demo TinkerPoints in `localStorage` are **never** imported as authoritative Supabase records.
 - Do not enable real multi-user Community, Marketplace, Clubs, Stories, or Errands writes until P0-B and subsequent backend milestones migrate those tables behind RLS.
+
+---
+
+## 10. Applying P0-B (Campus Ecosystem Migration)
+
+After P0-A migrations and `p0a_rls_security_checks.sql` have passed:
+
+1. In **Supabase SQL Editor → New Query**, run:
+   `supabase/migrations/20261227000001_p0b_campus_ecosystem_schema.sql`
+2. In a new query, run:
+   `supabase/migrations/20261227000002_p0b_seed_starter_content.sql`
+3. In a new query, run:
+   `supabase/tests/p0b_rls_security_checks.sql`
+   Confirm the output notice reads:
+   `ALL 22 P0-B SECURITY CHECKS PASSED (transaction rolling back cleanly).`
+
+### Graceful Frontend Fallback
+- The app automatically probes whether P0-B tables exist on Supabase.
+- **Before** P0-B SQL is applied (or when offline), Tinkerly stays fully functional on `localStorage` (`tinkerly_state_v1`) without errors or data loss.
+- **After** P0-B SQL is applied, Community, Clubs, Marketplace, Earn/Errands, Stories, Reports, Notifications, scoped Admin Official Updates/Report Reviews, and non-cash TinkerPoints automatically switch to live Supabase storage while preserving `tinkerly_state_v1` untouched.
+
