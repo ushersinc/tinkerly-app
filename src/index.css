@@ -44,6 +44,15 @@
   .dark :focus-visible {
     outline-color: #d96f4a;
   }
+
+  .dark input:-webkit-autofill,
+  .dark input:-webkit-autofill:hover,
+  .dark input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px #131b14 inset;
+    -webkit-text-fill-color: #faf8f5;
+    caret-color: #faf8f5;
+    transition: background-color 9999s ease-in-out 0s;
+  }
 }
 
 /* Smooth compositor-only animations */

@@ -24,7 +24,7 @@ function mapAuthError(err: unknown, fallback: string): AuthErrorResult {
   if (status === 429 || msg.includes('rate limit') || msg.includes('too many') || msg.includes('seconds')) {
     return {
       code: 'rate_limited',
-      message: 'Please wait a moment before requesting another verification code.',
+      message: 'Supabase temporarily rate-limited email sign-in links. Wait a moment (or try Google sign-in below) and retry.',
     };
   }
   if (msg.includes('expired')) {
@@ -213,7 +213,58 @@ export async function requestEmailOtp(
   } catch (err) {
     return {
       ok: false,
-      error: mapAuthError(err, 'Unable to send verification code right now. Please try again.'),
+      error: mapAuthError(err, 'Unable to send sign-in link right now. Please try again.'),
+    };
+  }
+}
+
+/**
+ * Initiates Google OAuth sign-in via Supabase Auth.
+ * Google Client ID/Secret live strictly inside Supabase Auth provider settings — never in browser code.
+ * Like email sign-in, Google sign-in confirms account/email ownership only, NOT student enrolment.
+ */
+export async function signInWithGoogle(): Promise<{ ok: true } | { ok: false; error: AuthErrorResult }> {
+  const check = assertConfigured();
+  if (!check.client) return { ok: false, error: check.error };
+
+  const redirectTo =
+    typeof window !== 'undefined' &&
+    (window.location.protocol === 'https:' ||
+      (window.location.protocol === 'http:' &&
+        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')))
+      ? `${window.location.origin}/`
+      : undefined;
+
+  try {
+    const { error } = await check.client.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        ...(redirectTo ? { redirectTo } : {}),
+      },
+    });
+
+    if (error) {
+      const msg = (error.message ?? '').toLowerCase();
+      if (msg.includes('not enabled') || msg.includes('unsupported provider')) {
+        return {
+          ok: false,
+          error: {
+            code: 'unknown',
+            message: 'Google sign-in is not enabled in Supabase Auth yet. Enable it under Authentication → Sign In / Providers → Google.',
+          },
+        };
+      }
+      return {
+        ok: false,
+        error: mapAuthError(error, 'Unable to start Google sign-in right now. Please try again.'),
+      };
+    }
+
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapAuthError(err, 'Unable to start Google sign-in right now. Please try again.'),
     };
   }
 }

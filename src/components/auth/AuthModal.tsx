@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Mail, ShieldCheck, AlertCircle, RefreshCw, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { Modal } from '../Modal';
 import { supabaseConfigStatus } from '../../lib/supabase';
-import { isValidEmail, normalizeEmail, requestEmailOtp, verifyEmailOtp } from '../../services/authService';
+import { isValidEmail, normalizeEmail, requestEmailOtp, signInWithGoogle, verifyEmailOtp } from '../../services/authService';
 import type { DbUniversityWithCampuses } from '../../types/auth';
 
 interface AuthModalProps {
@@ -33,6 +33,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [campusId, setCampusId] = useState('');
   const [otp, setOtp] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const [showCodeEntry, setShowCodeEntry] = useState(false);
@@ -128,12 +129,32 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    setErrorMsg(null);
+    if (!supabaseConfigStatus.configured) {
+      setErrorMsg(supabaseConfigStatus.reason);
+      return;
+    }
+    setGoogleSubmitting(true);
+    try {
+      const res = await signInWithGoogle();
+      if (!res.ok) {
+        setErrorMsg(res.error.message);
+        setGoogleSubmitting(false);
+      }
+      // On success, browser redirects to Google and returns to the app origin.
+    } catch {
+      setErrorMsg('Unable to start Google sign-in right now. Please try again.');
+      setGoogleSubmitting(false);
+    }
+  };
+
   return (
     <Modal
       open={open}
       onClose={onClose}
       title={mode === 'register' ? 'Create your Tinkerly account' : 'Sign in to Tinkerly'}
-      subtitle="Passwordless email sign-in powered by Supabase"
+      subtitle="Continue with Google or passwordless email via Supabase"
       size="sm"
     >
       <div className="space-y-4">
@@ -198,7 +219,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         )}
 
         {step === 'email' ? (
-          <form onSubmit={handleRequestOtp} className="space-y-3.5">
+          <div className="space-y-3.5">
+            <button
+              type="button"
+              onClick={() => void handleGoogleSignIn()}
+              disabled={googleSubmitting || submitting || !supabaseConfigStatus.configured}
+              className="flex w-full min-h-[44px] items-center justify-center gap-2.5 rounded-xl border border-[#E8D7C1] dark:border-[#2A3B2C] bg-[#FFFFFF] dark:bg-[#1E2B20] px-4 text-sm font-semibold text-[#182319] dark:text-[#FAF8F5] hover:bg-[#F6EADB] dark:hover:bg-[#263628] disabled:opacity-50 transition-colors"
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+                <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45c-.28 1.48-1.12 2.74-2.38 3.58v2.97h3.85c2.25-2.07 3.57-5.13 3.57-8.58z" />
+                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.85-2.97c-1.07.72-2.44 1.15-4.08 1.15-3.14 0-5.8-2.12-6.75-4.97H1.27v3.08C3.25 21.31 7.31 24 12 24z" />
+                <path fill="#FBBC05" d="M5.25 14.31A7.18 7.18 0 0 1 4.87 12c0-.8.14-1.58.38-2.31V6.61H1.27A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.27 5.39l3.98-3.08z" />
+                <path fill="#EA4335" d="M12 4.72c1.76 0 3.34.61 4.58 1.79l3.44-3.44C17.95 1.19 15.24 0 12 0 7.31 0 3.25 2.69 1.27 6.61l3.98 3.08C6.2 6.84 8.86 4.72 12 4.72z" />
+              </svg>
+              {googleSubmitting ? 'Redirecting to Google...' : 'Continue with Google'}
+            </button>
+
+            <div className="flex items-center gap-3 text-[11px] font-medium text-[#5B5248] dark:text-[#BDB5AA]">
+              <span className="h-px flex-1 bg-[#E8D7C1] dark:bg-[#2A3B2C]" />
+              <span>or continue with email</span>
+              <span className="h-px flex-1 bg-[#E8D7C1] dark:bg-[#2A3B2C]" />
+            </div>
+
+            <form onSubmit={handleRequestOtp} className="space-y-3.5">
             {mode === 'register' && (
               <>
                 <div>
@@ -321,12 +364,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             <button
               type="submit"
-              disabled={submitting || !supabaseConfigStatus.configured}
+              disabled={submitting || googleSubmitting || !supabaseConfigStatus.configured}
               className="w-full min-h-[44px] rounded-xl bg-[#843216] px-4 text-sm font-semibold text-[#FAF8F5] hover:bg-[#6E2810] disabled:opacity-50 dark:bg-[#D96F4A] dark:text-[#182319] dark:hover:bg-[#E4815E] transition-colors"
             >
               {submitting ? 'Sending link...' : 'Send sign-in link'}
             </button>
           </form>
+          </div>
         ) : (
           <div className="space-y-4">
             <div className="rounded-xl bg-[#F6EADB] dark:bg-[#223023] p-3.5 text-xs text-[#4C443B] dark:text-[#CEC6BC] flex items-start gap-2.5 leading-relaxed">
